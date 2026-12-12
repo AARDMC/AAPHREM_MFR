@@ -844,40 +844,57 @@
       document.getElementById('facilityModalOverlay').classList.add('hidden');
     }
 
-function exportToCSV() {
-  if (!currentFilteredData.length) {
-    showToast('No data to export', 'error');
-    return;
-  }
+    function exportToCSV() {
+      if (!currentFilteredData.length) {
+        showToast('No data to export', 'error');
+        return;
+      }
 
-  const exportColumns = [
-    'region', 'zone', 'woreda', 'kebele', 'specificAreaName', 'name',
-    'facilityType', 'facilitysFacilityTypes', 'id', 'dhis2Id', 'rowGuid',
-    'isPrimaryHealthCareUnit', 'operationalStatus', 'ownership',
-    'facilityOwnersName', 'yearOpened', 'settlement', 'latitude',
-    'longitude', 'altitude', 'phoneNumber', 'email', 'website'
-  ];
+      const exportColumns = [
+        'region', 'zone', 'woreda', 'kebele', 'specificAreaName', 'name',
+        'facilityType', 'facilitysFacilityTypes', 'id', 'dhis2Id', 'rowGuid',
+        'isPrimaryHealthCareUnit', 'operationalStatus', 'ownership',
+        'facilityOwnersName', 'yearOpened', 'settlement', 'latitude',
+        'longitude', 'altitude', 'phoneNumber', 'email', 'website'
+      ];
 
-  const csvRows = [exportColumns.map(col => `"${col}"`).join(",")];
+      const csvRows = [exportColumns.map(col => `"${col}"`).join(",")];
 
-  currentFilteredData.forEach(row => {
-    const values = exportColumns.map(col => {
-      let val = row[col];
-      if (val === null || val === undefined) val = '';
-      return `"${String(val).replace(/"/g, '""')}"`;
-    });
-    csvRows.push(values.join(","));
-  });
+      // Sort by Region, Zone, Woreda, Kebele, then Name.
+      // numeric:true so "Woreda 2" comes before "Woreda 10"; blanks go last.
+      const sortKeys = ['region', 'zone', 'woreda', 'kebele', 'name'];
+      const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+      const sortedData = [...currentFilteredData].sort((a, b) => {
+        for (const key of sortKeys) {
+          const av = String(a[key] ?? '').trim();
+          const bv = String(b[key] ?? '').trim();
+          if (av === bv) continue;
+          if (!av) return 1;
+          if (!bv) return -1;
+          const c = collator.compare(av, bv);
+          if (c !== 0) return c;
+        }
+        return 0;
+      });
 
-  // BOM added so Excel reads UTF-8 (e.g. Amharic text) correctly
-  const blob = new Blob(['\uFEFF' + csvRows.join("\n")], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `MFR_Export_${new Date().toISOString().split('T')[0]}.csv`;
-  link.click();
+      sortedData.forEach(row => {
+        const values = exportColumns.map(col => {
+          let val = row[col];
+          if (val === null || val === undefined) val = '';
+          return `"${String(val).replace(/"/g, '""')}"`;
+        });
+        csvRows.push(values.join(","));
+      });
 
-  showToast(`Exported ${currentFilteredData.length} records!`, 'success');
-}
+      // BOM added so Excel reads UTF-8 (e.g. Amharic text) correctly
+      const blob = new Blob(['\uFEFF' + csvRows.join("\n")], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `MFR_Export_${new Date().toISOString().split('T')[0]}.csv`;
+      link.click();
+
+      showToast(`Exported ${currentFilteredData.length} records!`, 'success');
+    }
 
     function showToast(message, type = 'info') {
       const existing = document.querySelector('.toast');
